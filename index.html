@@ -1,0 +1,1187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PostHog · Engineer Archetypes — Top 5 Analysis</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  
+  :root {
+    --bg-canvas: #0d0e12;
+    --bg-panel: #16171c;
+    --bg-elevated: #1d1e25;
+    --bg-hover: #25262f;
+    --border: #2a2b35;
+    --border-light: #3a3b47;
+    --text-1: #f0f1f5;
+    --text-2: #a8a9b8;
+    --text-3: #6a6b80;
+    --color-fs: #ff6b35;     /* Feature Shipper */
+    --color-re: #06d6a0;     /* Reliability */
+    --color-pb: #4ecdc4;     /* Platform Builder */
+    --color-qm: #ffd166;     /* Quality Multiplier */
+    --color-ds: #c77dff;     /* Domain Specialist */
+    --good: #06d6a0;
+    --warn: #ffd166;
+    --bad: #ef476f;
+  }
+  
+  body {
+    background: var(--bg-canvas);
+    color: var(--text-1);
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    font-size: 13px;
+    line-height: 1.4;
+    overflow: hidden;
+    height: 100vh;
+  }
+  
+  .mono {
+    font-family: 'JetBrains Mono', 'Consolas', monospace;
+  }
+  
+  /* Reference dimensions: 1440 x 900 (16:10 analyst display) */
+  .dashboard {
+    width: 100vw;
+    height: 100vh;
+    min-width: 1280px;
+    min-height: 800px;
+    display: grid;
+    grid-template-rows: 60px 1fr 200px;
+    grid-template-columns: 280px 1fr 360px;
+    gap: 1px;
+    background: var(--border);
+    padding: 1px;
+  }
+  
+  /* ────────────────────────────────────────────────────────────────
+     HEADER (full width)
+     ──────────────────────────────────────────────────────────────── */
+  .header {
+    grid-column: 1 / 4;
+    background: var(--bg-panel);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 24px;
+  }
+  
+  .header-left {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+  }
+  
+  .logo {
+    font-weight: 700;
+    font-size: 13px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--color-fs);
+    border: 1px solid var(--color-fs);
+    padding: 4px 10px;
+    border-radius: 2px;
+  }
+  
+  .header-title {
+    font-size: 15px;
+    font-weight: 600;
+  }
+  
+  .header-subtitle {
+    color: var(--text-3);
+    font-size: 11px;
+    font-family: 'JetBrains Mono', monospace;
+  }
+  
+  .header-stats {
+    display: flex;
+    gap: 24px;
+  }
+  
+  .header-stat {
+    text-align: right;
+    font-family: 'JetBrains Mono', monospace;
+  }
+  
+  .header-stat-value {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--text-1);
+  }
+  
+  .header-stat-label {
+    font-size: 9px;
+    color: var(--text-3);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    margin-top: 2px;
+  }
+  
+  /* ────────────────────────────────────────────────────────────────
+     LEFT: ARCHETYPE SELECTOR
+     ──────────────────────────────────────────────────────────────── */
+  .sidebar {
+    grid-row: 2 / 3;
+    background: var(--bg-panel);
+    padding: 16px;
+    overflow-y: auto;
+  }
+  
+  .panel-title {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--text-3);
+    margin-bottom: 12px;
+    font-family: 'JetBrains Mono', monospace;
+  }
+  
+  .arch-card {
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 12px;
+    margin-bottom: 8px;
+    cursor: pointer;
+    transition: all 0.15s;
+    position: relative;
+    overflow: hidden;
+  }
+  
+  .arch-card:hover {
+    background: var(--bg-hover);
+  }
+  
+  .arch-card.active {
+    background: var(--bg-hover);
+    border-color: var(--arch-color);
+  }
+  
+  .arch-card::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 3px;
+    background: var(--arch-color);
+    opacity: 0.4;
+    transition: opacity 0.15s;
+  }
+  
+  .arch-card.active::before {
+    opacity: 1;
+  }
+  
+  .arch-card-content {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+  
+  .arch-card-text {
+    flex: 1;
+    min-width: 0;
+  }
+  
+  .arch-name {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--arch-color);
+    margin-bottom: 2px;
+  }
+  
+  .arch-winner {
+    font-size: 11px;
+    color: var(--text-2);
+    font-family: 'JetBrains Mono', monospace;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  
+  .arch-meta {
+    font-size: 9px;
+    color: var(--text-3);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin-top: 4px;
+  }
+  
+  .mini-radar {
+    width: 50px;
+    height: 50px;
+    flex-shrink: 0;
+  }
+  
+  /* ────────────────────────────────────────────────────────────────
+     MAIN: SPIDER CHART
+     ──────────────────────────────────────────────────────────────── */
+  .main-canvas {
+    grid-row: 2 / 3;
+    background: var(--bg-panel);
+    display: flex;
+    flex-direction: column;
+    padding: 20px 24px;
+    overflow: hidden;
+  }
+  
+  .canvas-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 16px;
+  }
+  
+  .engineer-id {
+    flex: 1;
+  }
+  
+  .engineer-archetype {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--arch-color);
+    font-family: 'JetBrains Mono', monospace;
+    margin-bottom: 6px;
+  }
+  
+  .engineer-name {
+    font-size: 32px;
+    font-weight: 700;
+    color: var(--text-1);
+    font-family: 'JetBrains Mono', monospace;
+    letter-spacing: -0.01em;
+    margin-bottom: 4px;
+  }
+  
+  .engineer-tagline {
+    font-size: 13px;
+    color: var(--text-2);
+  }
+  
+  .canvas-score {
+    text-align: right;
+  }
+  
+  .score-big {
+    font-size: 44px;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--arch-color);
+    font-family: 'JetBrains Mono', monospace;
+  }
+  
+  .score-label {
+    font-size: 9px;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--text-3);
+    margin-top: 4px;
+    font-family: 'JetBrains Mono', monospace;
+  }
+  
+  .radar-container {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+  }
+  
+  .radar-svg {
+    width: 100%;
+    max-width: 500px;
+    height: 100%;
+    max-height: 460px;
+  }
+  
+  .radar-legend {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    display: flex;
+    gap: 16px;
+    font-size: 10px;
+    font-family: 'JetBrains Mono', monospace;
+    color: var(--text-3);
+  }
+  
+  .legend-dot {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    margin-right: 4px;
+    vertical-align: middle;
+  }
+  
+  /* ────────────────────────────────────────────────────────────────
+     RIGHT: KEY METRICS + AI SIGNALS
+     ──────────────────────────────────────────────────────────────── */
+  .right-panel {
+    grid-row: 2 / 3;
+    background: var(--bg-panel);
+    padding: 16px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  
+  .panel-section {
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 14px;
+  }
+  
+  .section-title {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--text-3);
+    margin-bottom: 10px;
+    font-family: 'JetBrains Mono', monospace;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  
+  .section-title .badge {
+    font-size: 9px;
+    background: var(--arch-color);
+    color: var(--bg-canvas);
+    padding: 2px 6px;
+    border-radius: 2px;
+    font-weight: 700;
+  }
+  
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  
+  .kpi {
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    padding: 10px;
+    border-radius: 3px;
+  }
+  
+  .kpi-label {
+    font-size: 9px;
+    color: var(--text-3);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    margin-bottom: 4px;
+    font-family: 'JetBrains Mono', monospace;
+  }
+  
+  .kpi-value {
+    font-size: 18px;
+    font-weight: 700;
+    font-family: 'JetBrains Mono', monospace;
+    line-height: 1;
+  }
+  
+  .kpi-value.good { color: var(--good); }
+  .kpi-value.warn { color: var(--warn); }
+  .kpi-value.bad { color: var(--bad); }
+  .kpi-value.neutral { color: var(--text-1); }
+  
+  .kpi-context {
+    font-size: 10px;
+    color: var(--text-3);
+    margin-top: 4px;
+    line-height: 1.3;
+  }
+  
+  .ai-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 6px;
+    text-align: center;
+  }
+  
+  .ai-item {
+    background: rgba(199,125,255,0.08);
+    border: 1px solid rgba(199,125,255,0.2);
+    padding: 8px 4px;
+    border-radius: 3px;
+  }
+  
+  .ai-value {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--color-ds);
+    font-family: 'JetBrains Mono', monospace;
+  }
+  
+  .ai-label {
+    font-size: 8px;
+    color: var(--text-3);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin-top: 2px;
+  }
+  
+  .ai-no-data {
+    text-align: center;
+    color: var(--text-3);
+    font-size: 11px;
+    padding: 16px 8px;
+    font-style: italic;
+  }
+  
+  /* ────────────────────────────────────────────────────────────────
+     BOTTOM: WHY + STRENGTHS + CAVEATS
+     ──────────────────────────────────────────────────────────────── */
+  .bottom-panel {
+    grid-column: 1 / 4;
+    background: var(--bg-panel);
+    padding: 16px 24px;
+    display: grid;
+    grid-template-columns: 1.4fr 1fr 1fr;
+    gap: 16px;
+  }
+  
+  .bottom-card {
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 12px 16px;
+    overflow-y: auto;
+  }
+  
+  .bottom-card.why {
+    border-left: 3px solid var(--arch-color);
+  }
+  
+  .bottom-card.strengths {
+    border-left: 3px solid var(--good);
+  }
+  
+  .bottom-card.caveats {
+    border-left: 3px solid var(--warn);
+  }
+  
+  .bottom-card h4 {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--text-3);
+    margin-bottom: 8px;
+    font-family: 'JetBrains Mono', monospace;
+  }
+  
+  .bottom-card.why h4 { color: var(--arch-color); }
+  .bottom-card.strengths h4 { color: var(--good); }
+  .bottom-card.caveats h4 { color: var(--warn); }
+  
+  .why-text {
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--text-1);
+  }
+  
+  .why-text strong {
+    color: var(--arch-color);
+  }
+  
+  .item-list {
+    list-style: none;
+    font-size: 11px;
+    line-height: 1.4;
+  }
+  
+  .item-list li {
+    padding: 3px 0;
+    color: var(--text-2);
+    position: relative;
+    padding-left: 14px;
+  }
+  
+  .item-list li::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 8px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+  }
+  
+  .strengths li::before { background: var(--good); }
+  .caveats li::before { background: var(--warn); }
+  
+  /* ────────────────────────────────────────────────────────────────
+     RADAR SVG STYLING
+     ──────────────────────────────────────────────────────────────── */
+  .radar-grid-line {
+    fill: none;
+    stroke: var(--border-light);
+    stroke-width: 1;
+  }
+  
+  .radar-grid-axis {
+    stroke: var(--border-light);
+    stroke-width: 1;
+  }
+  
+  .radar-axis-label {
+    fill: var(--text-2);
+    font-size: 11px;
+    font-weight: 600;
+    font-family: 'JetBrains Mono', monospace;
+  }
+  
+  .radar-axis-value {
+    fill: var(--arch-color);
+    font-size: 10px;
+    font-weight: 700;
+    font-family: 'JetBrains Mono', monospace;
+  }
+  
+  .radar-median-poly {
+    fill: var(--text-3);
+    fill-opacity: 0.08;
+    stroke: var(--text-3);
+    stroke-width: 1;
+    stroke-dasharray: 3,3;
+  }
+  
+  .radar-engineer-poly {
+    fill: var(--arch-color);
+    fill-opacity: 0.25;
+    stroke: var(--arch-color);
+    stroke-width: 2;
+  }
+  
+  .radar-engineer-point {
+    fill: var(--arch-color);
+    stroke: var(--bg-panel);
+    stroke-width: 2;
+  }
+  
+  /* RESPONSIVE: degraded for smaller screens */
+  @media (max-width: 1280px) {
+    body { overflow: auto; }
+    .dashboard { 
+      min-width: 1024px;
+      grid-template-columns: 240px 1fr 320px;
+    }
+    .engineer-name { font-size: 26px; }
+    .score-big { font-size: 36px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="dashboard" id="dashboard">
+  
+  <!-- HEADER -->
+  <div class="header">
+    <div class="header-left">
+      <div class="logo">PostHog</div>
+      <div>
+        <div class="header-title">Engineer Archetypes — Top 5 by Profile</div>
+        <div class="header-subtitle">Window: 2026-02-18 → 2026-05-19 · 7,513 PRs · Source: GitHub PostHog/posthog</div>
+      </div>
+    </div>
+    <div class="header-stats">
+      <div class="header-stat">
+        <div class="header-stat-value">166</div>
+        <div class="header-stat-label">Engineers</div>
+      </div>
+      <div class="header-stat">
+        <div class="header-stat-value">99</div>
+        <div class="header-stat-label">High Confidence</div>
+      </div>
+      <div class="header-stat">
+        <div class="header-stat-value">5</div>
+        <div class="header-stat-label">Archetypes</div>
+      </div>
+      <div class="header-stat">
+        <div class="header-stat-value">8</div>
+        <div class="header-stat-label">Radar Axes</div>
+      </div>
+    </div>
+  </div>
+  
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+    <div class="panel-title">▎Top 5 by Archetype</div>
+    
+    <div class="arch-card active" data-arch="fs" onclick="selectEngineer('fs')" style="--arch-color: var(--color-fs);">
+      <div class="arch-card-content">
+        <div class="arch-card-text">
+          <div class="arch-name">Feature Shipper</div>
+          <div class="arch-winner">jonmcwest</div>
+          <div class="arch-meta">SCORE 0.738 · 28 ENGINEERS</div>
+        </div>
+        <svg class="mini-radar" viewBox="0 0 100 100" id="mini-fs"></svg>
+      </div>
+    </div>
+    
+    <div class="arch-card" data-arch="re" onclick="selectEngineer('re')" style="--arch-color: var(--color-re);">
+      <div class="arch-card-content">
+        <div class="arch-card-text">
+          <div class="arch-name">Reliability Eng.</div>
+          <div class="arch-winner">brandonleung</div>
+          <div class="arch-meta">SCORE 0.769 · 28 ENGINEERS</div>
+        </div>
+        <svg class="mini-radar" viewBox="0 0 100 100" id="mini-re"></svg>
+      </div>
+    </div>
+    
+    <div class="arch-card" data-arch="pb" onclick="selectEngineer('pb')" style="--arch-color: var(--color-pb);">
+      <div class="arch-card-content">
+        <div class="arch-card-text">
+          <div class="arch-name">Platform Builder</div>
+          <div class="arch-winner">TueHaulund</div>
+          <div class="arch-meta">SCORE 0.913 · 24 ENGINEERS</div>
+        </div>
+        <svg class="mini-radar" viewBox="0 0 100 100" id="mini-pb"></svg>
+      </div>
+    </div>
+    
+    <div class="arch-card" data-arch="qm" onclick="selectEngineer('qm')" style="--arch-color: var(--color-qm);">
+      <div class="arch-card-content">
+        <div class="arch-card-text">
+          <div class="arch-name">Quality Multiplier</div>
+          <div class="arch-winner">rafaeelaudibert</div>
+          <div class="arch-meta">SCORE 0.992 · 13 ENGINEERS</div>
+        </div>
+        <svg class="mini-radar" viewBox="0 0 100 100" id="mini-qm"></svg>
+      </div>
+    </div>
+    
+    <div class="arch-card" data-arch="ds" onclick="selectEngineer('ds')" style="--arch-color: var(--color-ds);">
+      <div class="arch-card-content">
+        <div class="arch-card-text">
+          <div class="arch-name">Domain Specialist</div>
+          <div class="arch-winner">Radu-Raicea</div>
+          <div class="arch-meta">SCORE 0.692 · 6 ENGINEERS</div>
+        </div>
+        <svg class="mini-radar" viewBox="0 0 100 100" id="mini-ds"></svg>
+      </div>
+    </div>
+  </div>
+  
+  <!-- MAIN CANVAS -->
+  <div class="main-canvas" id="main-canvas" style="--arch-color: var(--color-fs);">
+    <div class="canvas-header">
+      <div class="engineer-id">
+        <div class="engineer-archetype" id="eng-archetype">▎FEATURE SHIPPER · #1 OF 28</div>
+        <div class="engineer-name" id="eng-name">jonmcwest</div>
+        <div class="engineer-tagline" id="eng-tagline">117 PRs · 7 domains · chore_ui_polish primary</div>
+      </div>
+      <div class="canvas-score">
+        <div class="score-big" id="eng-score">0.738</div>
+        <div class="score-label">Archetype Affinity</div>
+      </div>
+    </div>
+    
+    <div class="radar-container">
+      <svg class="radar-svg" viewBox="0 0 500 460" id="main-radar"></svg>
+      
+      <div class="radar-legend">
+        <div><span class="legend-dot" style="background: var(--arch-color);"></span>Selected Engineer</div>
+        <div><span class="legend-dot" style="background: var(--text-3);"></span>Team Median (n=99)</div>
+        <div>·</div>
+        <div>Values: Percentile rank within high-confidence pool</div>
+      </div>
+    </div>
+  </div>
+  
+  <!-- RIGHT PANEL -->
+  <div class="right-panel">
+    
+    <div class="panel-section" id="key-metrics-panel">
+      <div class="section-title">
+        <span>▎Key Metrics</span>
+        <span class="badge" id="metrics-badge">RAW VALUES</span>
+      </div>
+      <div class="kpi-grid" id="kpi-grid">
+        <!-- populated by JS -->
+      </div>
+    </div>
+    
+    <div class="panel-section" id="ai-panel">
+      <div class="section-title">
+        <span>▎AI Code Review</span>
+        <span class="badge" style="background: var(--color-ds);">CLAUDE HAIKU</span>
+      </div>
+      <div id="ai-content">
+        <!-- populated by JS -->
+      </div>
+    </div>
+    
+    <div class="panel-section">
+      <div class="section-title"><span>▎Archetype Formula</span></div>
+      <div id="formula-content" style="font-family: 'JetBrains Mono', monospace; font-size: 11px; line-height: 1.6; color: var(--text-2);">
+        <!-- populated by JS -->
+      </div>
+    </div>
+  </div>
+  
+  <!-- BOTTOM PANEL -->
+  <div class="bottom-panel" id="bottom-panel">
+    <div class="bottom-card why">
+      <h4>▎Why They Rank Top</h4>
+      <div class="why-text" id="why-text"></div>
+    </div>
+    
+    <div class="bottom-card strengths">
+      <h4>▎Validated Strengths</h4>
+      <ul class="item-list strengths" id="strengths-list"></ul>
+    </div>
+    
+    <div class="bottom-card caveats">
+      <h4>▎Caveats &amp; Limits</h4>
+      <ul class="item-list caveats" id="caveats-list"></ul>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  // ─────────────────────────────────────────────────────────────────
+  // DATA: All 5 engineers with their radar profile + metadata
+  // ─────────────────────────────────────────────────────────────────
+  const RADAR_AXES = [
+    'Volume', 'Feature\nQuality', 'Code\nStability', 'Critical\nImpact',
+    'Velocity', 'Peer\nReviews', 'Domain\nDepth', 'Codebase\nScope'
+  ];
+  
+  const ENGINEERS = {
+    fs: {
+      key: 'fs',
+      name: 'jonmcwest',
+      archetype: 'Feature Shipper',
+      archetype_label: '▎FEATURE SHIPPER · #1 OF 28',
+      color: 'var(--color-fs)',
+      colorHex: '#ff6b35',
+      score: 0.738,
+      tagline: '117 PRs · 7 domains · chore_ui_polish primary',
+      radar: [0.85, 0.97, 0.27, 0.15, 0.81, 0.08, 0.75, 0.61],
+      raw: {
+        'Volume': '117 PRs',
+        'Feature Quality': '70.9%',
+        'Code Stability': '0.0% rev',
+        'Critical Impact': '12.8%',
+        'Velocity': '4.3 hrs',
+        'Peer Reviews': '4 given',
+        'Domain Depth': '0.66',
+        'Codebase Scope': '283 lines'
+      },
+      kpis: [
+        { label: 'Feature Ratio', value: '70.9%', class: 'good', context: 'Top 3% in org · median: 38%' },
+        { label: 'Time-to-Merge', value: '4.3h', class: 'good', context: '4× faster than median' },
+        { label: 'Revert Rate', value: '0.0%', class: 'good', context: '0 of 117 PRs reverted' },
+        { label: 'Self-Merge', value: '99.1%', class: 'warn', context: '⚠ TTM signal limited' }
+      ],
+      ai: { intent: 100, design: 80, risk: 56 },
+      formula: 'score = (net_feature_ratio × <strong style="color:var(--color-fs);">3.0</strong>) + (median_ttm_hrs⁻¹ × <strong style="color:var(--color-fs);">2.0</strong>) + (issue_closure × <strong style="color:var(--color-fs);">1.0</strong>) + (domain_breadth × <strong style="color:var(--color-fs);">1.0</strong>)<br><br>Weights reflect business priority: shipping features fast & cleanly is the goal.',
+      why: '<strong>The fastest, cleanest feature shipper at PostHog.</strong> 70.9% of all PRs are features that stick (team median 38%), merged in 4.3h median (vs 17.3h). Zero reverts in 117 PRs. AI code review confirms 100% intent match and 80% clean design. Defines what shipping velocity looks like.',
+      strengths: [
+        '70.9% feature ratio — Top 3% in entire org',
+        'Median 4.3h time-to-merge (4× faster than team)',
+        '0 reverts across 117 shipped PRs',
+        'AI: 100% intent match, 80% clean design',
+        'Versatile: contributes across 7 distinct domains',
+        '100% PRs ship in under 24h (high velocity discipline)'
+      ],
+      caveats: [
+        '99.1% self-merge — TTM signal is structurally favorable',
+        'Only 4 peer reviews given (low mentorship score)',
+        '12.8% critical-path work (chore_ui_polish primary)',
+        '283 lines in critical paths (small-scope changes)',
+        '0% issue closure ratio — work may not link to tickets'
+      ]
+    },
+    re: {
+      key: 're',
+      name: 'brandonleung',
+      archetype: 'Reliability Engineer',
+      archetype_label: '▎RELIABILITY ENGINEER · #1 OF 28',
+      color: 'var(--color-re)',
+      colorHex: '#06d6a0',
+      score: 0.769,
+      tagline: '16 PRs · ai_llm pure specialist · 100% critical-path',
+      radar: [0.12, 0.37, 0.27, 0.98, 0.17, 0.17, 0.96, 0.0],
+      raw: {
+        'Volume': '16 PRs',
+        'Feature Quality': '31.2%',
+        'Code Stability': '0.0% rev',
+        'Critical Impact': '100%',
+        'Velocity': '25.3 hrs',
+        'Peer Reviews': '10 given',
+        'Domain Depth': '1.00',
+        'Codebase Scope': '0 lines'
+      },
+      kpis: [
+        { label: 'Critical-Path %', value: '100%', class: 'good', context: 'Every PR in high-tier code' },
+        { label: 'Revert Rate', value: '0.0%', class: 'good', context: '0 of 16 PRs reverted' },
+        { label: 'Self-Merge', value: '0.0%', class: 'good', context: 'Every PR peer-reviewed' },
+        { label: 'Domain HHI', value: '1.00', class: 'neutral', context: 'Pure ai_llm specialist' }
+      ],
+      ai: { intent: 63, design: 56, risk: 63 },
+      formula: 'score = (revert_authored_rate⁻¹ × <strong style="color:var(--color-re);">3.0</strong>) + (issue_closure × <strong style="color:var(--color-re);">2.0</strong>) + (critical_tier_ratio × <strong style="color:var(--color-re);">1.5</strong>)<br><br>Weights reward stable code in high-stakes areas — not just bug fixes.',
+      why: '<strong>The most disciplined contributor in critical code.</strong> Every single one of brandon\'s 16 PRs lands in critical or high-impact code paths. 0% revert rate. 0% self-merge (every change peer-reviewed). They\'re a pure specialist in PostHog\'s strategic ai_llm product. The trade-off: lower volume — but every PR matters.',
+      strengths: [
+        '100% PRs in critical/high-tier business code',
+        '0% revert rate — perfect stability discipline',
+        '0% self-merge — full peer review on everything',
+        '31% issue closure rate (4× team median)',
+        'Pure specialist (HHI=1.00) in strategic ai_llm',
+        '63% AI-validated low regression risk'
+      ],
+      caveats: [
+        'Only 16 PRs — just over confidence threshold (≥10)',
+        '25.3h median TTM (slower than feature shippers)',
+        'Single-domain work — limited fungibility',
+        '0 lines in critical_paths metric (small-scope PRs)',
+        'AI intent match 62.5% — lower than peers'
+      ]
+    },
+    pb: {
+      key: 'pb',
+      name: 'TueHaulund',
+      archetype: 'Platform Builder',
+      archetype_label: '▎PLATFORM BUILDER · #1 OF 24',
+      color: 'var(--color-pb)',
+      colorHex: '#4ecdc4',
+      score: 0.913,
+      tagline: '93 PRs · session_replay · 15,733 critical-path lines',
+      radar: [0.79, 0.34, 0.27, 0.92, 0.71, 0.33, 0.14, 0.94],
+      raw: {
+        'Volume': '93 PRs',
+        'Feature Quality': '30.1%',
+        'Code Stability': '0.0% rev',
+        'Critical Impact': '90.3%',
+        'Velocity': '10.2 hrs',
+        'Peer Reviews': '35 given',
+        'Domain Depth': '0.40',
+        'Codebase Scope': '15,733 lines'
+      },
+      kpis: [
+        { label: 'Critical Lines', value: '15.7K', class: 'good', context: 'Top 10th percentile scope' },
+        { label: 'Critical-Path %', value: '90.3%', class: 'good', context: '9 of 10 PRs high-impact' },
+        { label: 'Revert Rate', value: '0.0%', class: 'good', context: '0 of 93 PRs reverted' },
+        { label: 'TTM', value: '10.2h', class: 'good', context: 'Fast despite large scope' }
+      ],
+      ai: { intent: 88, design: 56, risk: 36 },
+      formula: 'score = (lines_in_critical_paths × <strong style="color:var(--color-pb);">3.0</strong>) + (critical_or_high_ratio × <strong style="color:var(--color-pb);">2.5</strong>) + (perf_count × <strong style="color:var(--color-pb);">2.0</strong>) + (refactor_count × <strong style="color:var(--color-pb);">1.5</strong>)<br><br>Highest weighted score of all 99 engineers.',
+      why: '<strong>The highest archetype affinity in the entire org (0.913).</strong> 93 PRs of substantial scope: 15,733 lines touched in critical/high-impact paths (top 10%). 90.3% of all work is in business-critical code. Zero reverts despite the massive scope. They\'re the engineer rebuilding foundations — fast and without breakage.',
+      strengths: [
+        'Highest archetype affinity score in org (0.913)',
+        '15,733 lines in critical paths — top 10% of org',
+        '90.3% of PRs in critical/high tier code',
+        '0% revert rate despite large-scale changes',
+        'Fast TTM (10.2h) on critical work',
+        '35 peer reviews given — pays it forward'
+      ],
+      caveats: [
+        '96.8% self-merge on critical-path changes',
+        'AI flagged only 36% as low risk (high-scope inherent)',
+        'session_replay heavy — domain HHI=0.40',
+        '30.1% feature ratio — more refactor than features',
+        'Fewer reviews given than top quality multipliers'
+      ]
+    },
+    qm: {
+      key: 'qm',
+      name: 'rafaeelaudibert',
+      archetype: 'Quality Multiplier',
+      archetype_label: '▎QUALITY MULTIPLIER · #1 OF 13',
+      color: 'var(--color-qm)',
+      colorHex: '#ffd166',
+      score: 0.992,
+      tagline: '107 PRs · 304 reviews · 184 approvals · 0% reverts',
+      radar: [0.82, 0.85, 0.27, 0.48, 0.25, 0.99, 0.26, 0.53],
+      raw: {
+        'Volume': '107 PRs',
+        'Feature Quality': '52.3%',
+        'Code Stability': '0.0% rev',
+        'Critical Impact': '30.8%',
+        'Velocity': '22.1 hrs',
+        'Peer Reviews': '304 given',
+        'Domain Depth': '0.43',
+        'Codebase Scope': '2 lines'
+      },
+      kpis: [
+        { label: 'Reviews Given', value: '304', class: 'good', context: 'Highest in org · 5× median' },
+        { label: 'Approvals', value: '184', class: 'good', context: '60% approval rate' },
+        { label: 'Approval Reverts', value: '0.5%', class: 'good', context: '1 of 184 — exceptional judgment' },
+        { label: 'Own Reverts', value: '0.0%', class: 'good', context: 'Practices what they review' }
+      ],
+      ai: { intent: 92, design: 60, risk: 48 },
+      formula: 'score = (reviews_given × <strong style="color:var(--color-qm);">3.0</strong>) + (approvals_given × <strong style="color:var(--color-qm);">2.5</strong>) + (test_count × <strong style="color:var(--color-qm);">2.0</strong>) + (revert_authored_rate⁻¹ × <strong style="color:var(--color-qm);">1.5</strong>)<br><br>Near-perfect score (0.992) — dominates the peer review dimension.',
+      why: '<strong>PostHog\'s biggest force multiplier — and it\'s not close.</strong> 304 code reviews in 90 days (highest in org, 5× the median). 184 approvals with only 0.5% later reverted (1 of 184). Meanwhile, their own 107 PRs have a 0% revert rate. Reviewing 3+ PRs daily while shipping a PR a day themselves.',
+      strengths: [
+        '304 reviews — highest in entire org',
+        '184 approvals, 0.5% revert rate (excellent judgment)',
+        'Own 107 PRs: 0% revert rate (leads by example)',
+        '52.3% feature ratio (top 15%)',
+        'AI 92% intent match — own code is precise',
+        '8 domains touched — broad codebase context'
+      ],
+      caveats: [
+        'Review volume measured, not depth',
+        '22.1h median TTM (slower own-PR cycle)',
+        '98.1% self-merge on own work',
+        'Primary category: chore_ui_polish (non-critical)',
+        'Only 2 lines in critical paths (limited own-impact)'
+      ]
+    },
+    ds: {
+      key: 'ds',
+      name: 'Radu-Raicea',
+      archetype: 'Domain Specialist',
+      archetype_label: '▎DOMAIN SPECIALIST · #1 OF 6',
+      color: 'var(--color-ds)',
+      colorHex: '#c77dff',
+      score: 0.692,
+      tagline: '29 PRs · 100% ai_llm · HHI=1.00 · 113 reviews',
+      radar: [0.22, 0.88, 0.05, 0.98, 0.41, 0.88, 0.96, 0.0],
+      raw: {
+        'Volume': '29 PRs',
+        'Feature Quality': '55.2%',
+        'Code Stability': '3.4% rev',
+        'Critical Impact': '100%',
+        'Velocity': '18.7 hrs',
+        'Peer Reviews': '113 given',
+        'Domain Depth': '1.00',
+        'Codebase Scope': '0 lines'
+      },
+      kpis: [
+        { label: 'Domain HHI', value: '1.00', class: 'good', context: 'Pure ai_llm specialist' },
+        { label: 'Critical-Path %', value: '100%', class: 'good', context: 'Every PR strategic' },
+        { label: 'Reviews Given', value: '113', class: 'good', context: 'Propagates expertise' },
+        { label: 'Self-Merge', value: '0.0%', class: 'good', context: 'Full peer review discipline' }
+      ],
+      ai: { intent: 64, design: 44, risk: 40 },
+      formula: 'score = (domain_depth_hhi × <strong style="color:var(--color-ds);">3.0</strong>) + (lines_in_critical_paths × <strong style="color:var(--color-ds);">2.0</strong>) + (critical_or_high_ratio × <strong style="color:var(--color-ds);">1.5</strong>) + (net_feature_ratio × <strong style="color:var(--color-ds);">1.0</strong>)<br><br>Rewards deep ownership of one critical area.',
+      why: '<strong>PostHog\'s deepest specialist in ai_llm</strong> — a strategic high-tier product. 100% domain concentration (HHI=1.00). 100% critical/high-tier work. 113 reviews given — extends expertise to others. 0% self-merge keeps quality bar high. Lower volume (29 PRs) reflects deep, focused work — not output gaps.',
+      strengths: [
+        'Perfect domain specialist (HHI=1.00) in strategic ai_llm',
+        '100% of work in critical/high-impact code',
+        '55.2% feature ratio in evolving domain',
+        '113 reviews — extends specialist knowledge',
+        '0% self-merge — disciplined peer review',
+        'Only 3.4% revert rate in novel/experimental work'
+      ],
+      caveats: [
+        'Pure specialist — irreplaceable but non-fungible',
+        'Only 29 PRs — modest volume',
+        'AI design score 44% — may reflect novel patterns',
+        'AI low risk 40% — ai_llm work inherently risky',
+        '0 lines in critical_paths (path tagging may miss subpaths)'
+      ]
+    }
+  };
+  
+  // ─────────────────────────────────────────────────────────────────
+  // RADAR CHART RENDERING
+  // ─────────────────────────────────────────────────────────────────
+  
+  function renderRadar(svgId, values, color, opts = {}) {
+    const svg = document.getElementById(svgId);
+    if (!svg) return;
+    
+    const isMain = !opts.mini;
+    const w = isMain ? 500 : 100;
+    const h = isMain ? 460 : 100;
+    const cx = w / 2;
+    const cy = isMain ? h / 2 - 10 : h / 2;
+    const radius = isMain ? 160 : 38;
+    const n = values.length;
+    
+    let svgContent = '';
+    
+    // Grid: concentric polygons (25%, 50%, 75%, 100%)
+    if (isMain) {
+      [0.25, 0.5, 0.75, 1.0].forEach(level => {
+        const points = [];
+        for (let i = 0; i < n; i++) {
+          const angle = (i / n) * 2 * Math.PI - Math.PI / 2;
+          const x = cx + radius * level * Math.cos(angle);
+          const y = cy + radius * level * Math.sin(angle);
+          points.push(`${x.toFixed(1)},${y.toFixed(1)}`);
+        }
+        svgContent += `<polygon class="radar-grid-line" points="${points.join(' ')}" />`;
+      });
+      
+      // Axis lines
+      for (let i = 0; i < n; i++) {
+        const angle = (i / n) * 2 * Math.PI - Math.PI / 2;
+        const x = cx + radius * Math.cos(angle);
+        const y = cy + radius * Math.sin(angle);
+        svgContent += `<line class="radar-grid-axis" x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" />`;
+      }
+      
+      // Team median polygon (always 0.5)
+      const medianPoints = [];
+      for (let i = 0; i < n; i++) {
+        const angle = (i / n) * 2 * Math.PI - Math.PI / 2;
+        const x = cx + radius * 0.5 * Math.cos(angle);
+        const y = cy + radius * 0.5 * Math.sin(angle);
+        medianPoints.push(`${x.toFixed(1)},${y.toFixed(1)}`);
+      }
+      svgContent += `<polygon class="radar-median-poly" points="${medianPoints.join(' ')}" />`;
+    }
+    
+    // Engineer polygon
+    const engPoints = [];
+    for (let i = 0; i < n; i++) {
+      const angle = (i / n) * 2 * Math.PI - Math.PI / 2;
+      const v = Math.max(values[i], 0.02); // ensure visible
+      const x = cx + radius * v * Math.cos(angle);
+      const y = cy + radius * v * Math.sin(angle);
+      engPoints.push(`${x.toFixed(1)},${y.toFixed(1)}`);
+    }
+    
+    if (isMain) {
+      svgContent += `<polygon class="radar-engineer-poly" points="${engPoints.join(' ')}" />`;
+      
+      // Engineer data points
+      for (let i = 0; i < n; i++) {
+        const angle = (i / n) * 2 * Math.PI - Math.PI / 2;
+        const v = Math.max(values[i], 0.02);
+        const x = cx + radius * v * Math.cos(angle);
+        const y = cy + radius * v * Math.sin(angle);
+        svgContent += `<circle class="radar-engineer-point" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4" />`;
+      }
+      
+      // Axis labels
+      for (let i = 0; i < n; i++) {
+        const angle = (i / n) * 2 * Math.PI - Math.PI / 2;
+        const labelRadius = radius + 28;
+        const lx = cx + labelRadius * Math.cos(angle);
+        const ly = cy + labelRadius * Math.sin(angle);
+        const lines = RADAR_AXES[i].split('\n');
+        
+        let anchor = 'middle';
+        if (lx < cx - 10) anchor = 'end';
+        else if (lx > cx + 10) anchor = 'start';
+        
+        let dy = 0;
+        if (ly < cy - 10) dy = -2;
+        else if (ly > cy + 10) dy = 12;
+        
+        lines.forEach((line, idx) => {
+          svgContent += `<text class="radar-axis-label" x="${lx.toFixed(1)}" y="${(ly + dy + idx * 13).toFixed(1)}" text-anchor="${anchor}">${line}</text>`;
+        });
+      }
+    } else {
+      // Mini radar: just engineer polygon, simple
+      svgContent += `<polygon points="${engPoints.join(' ')}" fill="${opts.colorHex}" fill-opacity="0.5" stroke="${opts.colorHex}" stroke-width="1.5" />`;
+      
+      // Light axis lines
+      for (let i = 0; i < n; i++) {
+        const angle = (i / n) * 2 * Math.PI - Math.PI / 2;
+        const x = cx + radius * Math.cos(angle);
+        const y = cy + radius * Math.sin(angle);
+        svgContent += `<line stroke="rgba(255,255,255,0.1)" stroke-width="0.5" x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" />`;
+      }
+    }
+    
+    svg.innerHTML = svgContent;
+  }
+  
+  // ─────────────────────────────────────────────────────────────────
+  // SELECTOR + UPDATE
+  // ─────────────────────────────────────────────────────────────────
+  
+  function selectEngineer(key) {
+    const eng = ENGINEERS[key];
+    
+    // Update active card
+    document.querySelectorAll('.arch-card').forEach(c => c.classList.remove('active'));
+    document.querySelector(`.arch-card[data-arch="${key}"]`).classList.add('active');
+    
+    // Update CSS variable for archetype color
+    document.getElementById('main-canvas').style.setProperty('--arch-color', eng.color);
+    document.getElementById('bottom-panel').style.setProperty('--arch-color', eng.color);
+    document.querySelectorAll('.panel-section').forEach(p => p.style.setProperty('--arch-color', eng.color));
+    
+    // Update header
+    document.getElementById('eng-archetype').textContent = eng.archetype_label;
+    document.getElementById('eng-archetype').style.color = eng.color;
+    document.getElementById('eng-name').textContent = eng.name;
+    document.getElementById('eng-tagline').textContent = eng.tagline;
+    document.getElementById('eng-score').textContent = eng.score.toFixed(3);
+    document.getElementById('eng-score').style.color = eng.color;
+    
+    // Render main radar
+    renderRadar('main-radar', eng.radar, eng.color);
+    
+    // Update KPIs
+    const kpiGrid = document.getElementById('kpi-grid');
+    kpiGrid.innerHTML = eng.kpis.map(k => `
+      <div class="kpi">
+        <div class="kpi-label">${k.label}</div>
+        <div class="kpi-value ${k.class}">${k.value}</div>
+        <div class="kpi-context">${k.context}</div>
+      </div>
+    `).join('');
+    
+    // Update AI signals
+    const aiContent = document.getElementById('ai-content');
+    if (eng.ai) {
+      aiContent.innerHTML = `
+        <div class="ai-grid">
+          <div class="ai-item">
+            <div class="ai-value">${eng.ai.intent}%</div>
+            <div class="ai-label">Intent Match</div>
+          </div>
+          <div class="ai-item">
+            <div class="ai-value">${eng.ai.design}%</div>
+            <div class="ai-label">Clean Design</div>
+          </div>
+          <div class="ai-item">
+            <div class="ai-value">${eng.ai.risk}%</div>
+            <div class="ai-label">Low Risk</div>
+          </div>
+        </div>
+        <div style="margin-top: 10px; font-size: 10px; color: var(--text-3); text-align: center;">
+          Sampled last 25 PRs · Claude Haiku review
+        </div>
+      `;
+    } else {
+      aiContent.innerHTML = '<div class="ai-no-data">No AI signals available</div>';
+    }
+    
+    // Update formula
+    document.getElementById('formula-content').innerHTML = eng.formula;
+    
+    // Update bottom panel
+    document.getElementById('why-text').innerHTML = eng.why;
+    document.getElementById('strengths-list').innerHTML = eng.strengths.map(s => `<li>${s}</li>`).join('');
+    document.getElementById('caveats-list').innerHTML = eng.caveats.map(c => `<li>${c}</li>`).join('');
+  }
+  
+  // ─────────────────────────────────────────────────────────────────
+  // INIT: Render mini radars + load first engineer
+  // ─────────────────────────────────────────────────────────────────
+  
+  document.addEventListener('DOMContentLoaded', () => {
+    // Render all 5 mini radars in sidebar
+    Object.keys(ENGINEERS).forEach(key => {
+      const eng = ENGINEERS[key];
+      renderRadar(`mini-${key}`, eng.radar, eng.color, { mini: true, colorHex: eng.colorHex });
+    });
+    
+    // Load default engineer
+    selectEngineer('fs');
+  });
+</script>
+
+</body>
+</html>
